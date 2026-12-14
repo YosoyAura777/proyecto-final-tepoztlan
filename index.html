@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Proyecto Final · Territorio y Barrios de Tepoztlán</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg-panel: rgba(24, 16, 38, 0.96);
+      --border: rgba(236, 72, 153, 0.45);
+      --text: #fdf4ff;
+      --muted: #e9d5ff;
+      --pink: #ec4899;
+      --purple: #a855f7;
+      --cyan: #38bdf8;
+      --gold: #fbbf24;
+      --gold-soft: rgba(251, 191, 36, 0.16);
+      --gold-border: rgba(251, 191, 36, 0.72);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #120c1c;
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      overflow: hidden;
+    }
+
+    .nav-bar {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1100;
+      display: flex;
+      gap: 6px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .nav-btn:hover { color: #ffffff; background: rgba(236, 72, 153, 0.22); }
+    .nav-btn.active {
+      color: #ffffff;
+      background: linear-gradient(90deg, var(--purple), var(--pink));
+    }
+
+    .leaflet-top.leaflet-right {
+      margin-top: 56px;
+    }
+
+    .map-view {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+    }
+    .map-view.active { display: block; }
+
+    .panel {
+      position: fixed;
+      top: 16px;
+      left: 56px;
+      z-index: 1000;
+      width: 400px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      background: var(--bg-panel);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      color: var(--text);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--purple), var(--pink));
+      margin-bottom: 8px;
+    }
+
+    .panel h1 { font-size: 16.5px; margin-bottom: 6px; }
+    .panel p { font-size: 12px; line-height: 1.45; color: var(--muted); }
+
+    .tepoz-sign-card {
+      margin-top: 9px;
+      padding: 10px 11px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+    }
+
+    .tepoz-sign-card img {
+      display: block;
+      width: 100%;
+      max-height: 155px;
+      object-fit: contain;
+      border-radius: 8px;
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      background: #1a1029;
+      padding: 6px;
+      margin-bottom: 8px;
+    }
+
+    .tepoz-sign-card .sign-text {
+      font-size: 11.5px;
+      line-height: 1.42;
+      color: var(--muted);
+    }
+
+    .tepoz-sign-card .sign-text strong {
+      color: var(--gold);
+      display: block;
+      margin-bottom: 3px;
+      font-size: 12px;
+    }
+
+    .context-box {
+      margin-top: 9px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(233, 213, 255, 0.2);
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    .credits-box {
+      margin-top: 9px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--gold-soft), rgba(245, 158, 11, 0.08));
+      border: 1.5px solid var(--gold-border);
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: #fef3c7;
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.14);
+    }
+
+    .credits-box .credits-title {
+      color: var(--gold);
+      font-weight: 700;
+      display: block;
+      margin-bottom: 4px;
+      letter-spacing: 0.02em;
+    }
+
+    .school-logos {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .school-badge {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(18, 12, 28, 0.78);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      font-size: 10.5px;
+      line-height: 1.25;
+      color: #fdf4ff;
+    }
+
+    .school-badge img {
+      width: 42px;
+      height: 30px;
+      object-fit: contain;
+      background: #ffffff;
+      border-radius: 4px;
+      padding: 2px;
+      flex-shrink: 0;
+    }
+
+    .credits-box strong, .context-box strong { color: #fdf4ff; }
+    .context-box ul { margin: 5px 0 0 16px; }
+    .context-box li { margin-bottom: 4px; }
+    .tip-line { margin-top: 6px; color: #f9a8d4; font-weight: 600; }
+
+    .barrio-identity-card {
+      margin-top: 9px;
+      padding: 10px 11px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.11);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      font-size: 11.5px;
+      line-height: 1.42;
+      color: var(--muted);
+    }
+
+    .barrio-identity-card strong { color: #7dd3fc; }
+
+    .dual-media-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .media-tile {
+      background: rgba(18, 12, 28, 0.75);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 8px;
+      padding: 5px;
+      text-align: center;
+    }
+
+    .media-tile img {
+      display: block;
+      width: 100%;
+      height: 132px;
+      object-fit: cover;
+      border-radius: 6px;
+    }
+
+    .media-tile span {
+      display: block;
+      margin-top: 4px;
+      font-size: 10.5px;
+      color: #e0f2fe;
+      font-weight: 600;
+    }
+
+    .controls-row {
+      margin-top: 10px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    select.filter-select {
+      flex: 1;
+      min-width: 170px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(236, 72, 153, 0.5);
+      background: #1a1029;
+      color: var(--text);
+      font-size: 11.5px;
+    }
+
+    .route-card {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(168, 85, 247, 0.14);
+      border: 1px solid rgba(236, 72, 153, 0.4);
+      font-size: 12px;
+    }
+
+    .route-card strong { color: #f9a8d4; display: block; margin-bottom: 3px; }
+    .route-info { color: var(--text); line-height: 1.4; }
+
+    .btn-clear {
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #fdf4ff;
+      background: rgba(236, 72, 153, 0.35);
+      border: 1px solid rgba(236, 72, 153, 0.65);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .btn-clear:hover { background: rgba(236, 72, 153, 0.6); }
+
+    .video-box {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .video-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .video-label { font-size: 11.5px; font-weight: 600; color: #f9a8d4; }
+
+    .btn-toggle-video {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: var(--muted);
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .video-box video {
+      display: block;
+      width: 100%;
+      max-height: 165px;
+      border-radius: 8px;
+      background: #09060f;
+      border: 1px solid rgba(236, 72, 153, 0.35);
+    }
+
+    .coords {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      font-family: Consolas, monospace;
+      font-size: 11.5px;
+      color: #f9a8d4;
+    }
+
+    .legend {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-size: 12px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .legend-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+    .church-sample {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      background: var(--pink);
+      border: 1.5px solid #ffffff;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .line-sample { width: 18px; height: 4px; border-radius: 4px; background: #c084fc; }
+    .active-line-sample { width: 18px; height: 4px; border-radius: 4px; background: #38bdf8; }
+    .poly-sample { width: 16px; height: 14px; border-radius: 3px; background: rgba(168, 85, 247, 0.3); border: 2px solid #ffea00; }
+    .contour-sample { width: 18px; height: 3px; border-radius: 2px; background: #f59e0b; }
+    .territory-sample { width: 16px; height: 14px; border-radius: 3px; background: rgba(251, 191, 36, 0.16); border: 2.5px dashed #fbbf24; }
+
+    .church-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #ec4899, #a855f7);
+      border: 2px solid #ffffff;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+    }
+
+    .church-marker.parroquia {
+      width: 30px;
+      height: 30px;
+      background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+      font-size: 14px;
+    }
+
+    .leaflet-popup-content { max-width: 315px; }
+    .popup-dual-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+      gap: 7px;
+      margin: 8px 0;
+    }
+    .popup-dual-grid img {
+      display: block;
+      width: 100%;
+      height: 130px !important;
+      object-fit: cover;
+      border-radius: 7px;
+      margin: 0 !important;
+    }
+    .leaflet-popup-content > img {
+      display: block;
+      width: 100%;
+      max-height: 190px;
+      object-fit: cover;
+      border-radius: 8px;
+      margin: 8px 0;
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav-bar" aria-label="Navegación de mapas">
+    <button class="nav-btn active" data-view="vista1" type="button">1. Panorama</button>
+    <button class="nav-btn" data-view="vista2" type="button">2. Relieve y Barrios</button>
+    <button class="nav-btn" data-view="vista3" type="button">3. Posadas y Capillas</button>
+  </nav>
+
+  <!-- VISTA 1: PANORAMA GENERAL -->
+  <section id="vista1" class="map-view active">
+    <div class="panel">
+      <span class="tag">Paso 1 · Panorama General</span>
+      <h1>Tepoztlán, Morelos</h1>
+      <p>Valle rodeado por el cordón montañoso del Tepozteco, donde el relieve, los barrios históricos y las tradiciones tejen la vida comunitaria.</p>
+
+      <div class="tepoz-sign-card">
+        <img id="img-glifo-tepoz" alt="Signo / glifo de Tepoztlán" />
+        <div class="sign-text">
+          <strong>Signo / Glifo de Tepoztlán</strong>
+          Proviene del náhuatl <em>Tepoztlan</em> (<em>"lugar de cobre"</em>, <em>"lugar de hachas de metal"</em> o <em>"lugar del Tepozteco"</em>), vinculando el cerro y el metal/hacha con la identidad toponímica del lugar.
+        </div>
+      </div>
+
+      <div class="credits-box">
+        <span class="credits-title">Autoría y Cátedra</span>
+        <strong>Autora:</strong> Aura Demesa Castillo<br>
+        <strong>Instructor de la Cátedra de Web Mapping:</strong> José Alberto Araujo Moreno
+        <div class="school-logos">
+          <div class="school-badge">
+            <img id="img-logo-miigaik" alt="Logo MIIGAiK" />
+            <div><strong>MIIGAiK</strong><br>Web GIS / Mapping</div>
+          </div>
+          <div class="school-badge">
+            <img id="img-logo-esia" alt="Logo ESIA Ticomán" />
+            <div><strong>ESIA Ticomán</strong><br>IPN · Ingeniería</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="context-box">
+        <strong>Historia, población y usos y costumbres:</strong>
+        <ul>
+          <li><strong>Delimitación territorial en el mapa:</strong> Se marca el contorno territorial de Tepoztlán para ubicar el valle y los barrios dentro del entorno serrano más allá del acercamiento del zoom.</li>
+          <li><strong>Población municipal:</strong> 54,987 habitantes (Censo INEGI 2020).</li>
+          <li><strong>Santos patronos y "tonas" o animales totémicos:</strong> Cada barrio histórico se vincula con un santo patrón y con un animal o elemento totémico (<em>tona</em>) que, según la memoria de los mayores, refleja la fauna o elementos característicos del entorno del barrio: <strong>San Pedro</strong> (león; antes se decía tlacuache), <strong>Los Reyes</strong> (gusanos de maguey), <strong>San Sebastián</strong> (alacrán), <strong>Santa Cruz</strong> (cacomixtle), <strong>La Santísima</strong> (hormiga), <strong>San Miguel</strong> (lagartija), <strong>Santo Domingo</strong> (sapo) y <strong>San José</strong> (hoja de maíz o <em>totomoxtle</em>).</li>
+          <li><strong>Colonia reciente sin animal totémico:</strong> <strong>Tierra Blanca</strong> cuenta con su templo/iglesia, pero al ser una colonia más reciente no tiene un animal totémico tradicional antiguo como los barrios históricos.</li>
+          <li><strong>Posadas, pastorelas y celebraciones:</strong> Recorridos nocturnos hacia la Parroquia de la Natividad, encuentros en el Barrio de los Reyes, pastorelas como <em>Los Pastores</em>, mayordomías y fiestas vinculadas al cerro.</li>
+        </ul>
+        <div class="tip-line">Avanza a 2. Relieve y Barrios o 3. Posadas y Capillas para explorar cada barrio y su ruta.</div>
+      </div>
+
+      <div class="controls-row">
+        <button id="btn-reset-v1" class="btn-clear" type="button">Centrar territorio de Tepoztlán</button>
+      </div>
+      <div id="coords-v1" class="coords">Clic: lat, lon</div>
+    </div>
+    <div id="map1" style="width: 100%; height: 100%;"></div>
+  </section>
+
+  <!-- VISTA 2: RELIEVE Y BARRIOS (QGIS + INEGI -> img 2) -->
+  <section id="vista2" class="map-view">
+    <div class="panel">
+      <span class="tag">Paso 2 · Análisis Temático</span>
+      <h1>Relieve (CEM 15m) y Barrios</h1>
+      <p>Curvas de nivel recortadas a los polígonos de barrios desde manzanas INEGI (<code>EPSG:4326</code>).</p>
+
+      <div class="credits-box">
+        <span class="credits-title">Autoría y Cátedra</span>
+        <strong>Autora:</strong> Aura Demesa Castillo<br>
+        <strong>Instructor de la Cátedra de Web Mapping:</strong> José Alberto Araujo Moreno
+        <div class="school-logos">
+          <div class="school-badge">
+            <img class="js-logo-miigaik" alt="Logo MIIGAiK" />
+            <div><strong>MIIGAiK</strong><br>Web GIS / Mapping</div>
+          </div>
+          <div class="school-badge">
+            <img class="js-logo-esia" alt="Logo ESIA Ticomán" />
+            <div><strong>ESIA Ticomán</strong><br>IPN · Ingeniería</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="context-box">
+        <strong>Selección de barrio:</strong> Elige un barrio para iluminar todos sus polígonos, centrar el mapa sin acercamientos bruscos y ver su ficha de <code>img 2</code> (templo y <em>tona</em>/emblema).
+        <div id="barrio-resumen" class="tip-line">Mostrando todos los barrios delimitados.</div>
+      </div>
+
+      <div id="barrio-identidad" class="barrio-identity-card">
+        <strong>🐾 Tona / Emblema y significado:</strong> Selecciona un barrio en el menú para ver su templo, su animal o elemento totémico (<em>tona</em>) y su significado.
+      </div>
+
+      <div class="controls-row">
+        <select id="selector-barrio" class="filter-select">
+          <option value="">-- Seleccionar barrio --</option>
+        </select>
+        <button id="btn-reset-v2" class="btn-clear" type="button">Ver todo</button>
+      </div>
+      <div id="coords-v2" class="coords">Clic: lat, lon</div>
+    </div>
+    <div id="map2" style="width: 100%; height: 100%;"></div>
+  </section>
+
+  <!-- VISTA 3: DETALLE LOCAL (CAPILLAS Y POSADAS -> ./img/) -->
+  <section id="vista3" class="map-view">
+    <div class="panel">
+      <span class="tag">Paso 3 · Detalle Local</span>
+      <h1>Capillas y Sedes de Posadas</h1>
+      <p>Selecciona una iglesia o capilla desde el menú para ver su ruta a la Parroquia, iluminar su polígono y ver su foto de posada/capilla.</p>
+
+      <div class="credits-box">
+        <span class="credits-title">Autoría y Cátedra</span>
+        <strong>Autora:</strong> Aura Demesa Castillo<br>
+        <strong>Instructor de la Cátedra de Web Mapping:</strong> José Alberto Araujo Moreno
+        <div class="school-logos">
+          <div class="school-badge">
+            <img class="js-logo-miigaik" alt="Logo MIIGAiK" />
+            <div><strong>MIIGAiK</strong><br>Web GIS / Mapping</div>
+          </div>
+          <div class="school-badge">
+            <img class="js-logo-esia" alt="Logo ESIA Ticomán" />
+            <div><strong>ESIA Ticomán</strong><br>IPN · Ingeniería</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="context-box">
+        <strong>Dinámica tradicional:</strong> Reunión a las <strong>12:00 de la madrugada en la Parroquia de la Natividad</strong> y recorrido articulado pasando por el <strong>Barrio de los Reyes</strong>.
+        <div class="tip-line">Usa el menú desplegable para resaltar la iglesia, su polígono y su trayecto.</div>
+      </div>
+
+      <div class="controls-row">
+        <select id="selector-capilla" class="filter-select">
+          <option value="">-- Seleccionar iglesia o capilla --</option>
+        </select>
+      </div>
+
+      <div class="route-card">
+        <strong>Ruta hacia la Parroquia</strong>
+        <div id="route-info" class="route-info">Elige una iglesia o capilla en el menú desplegable.</div>
+        <button id="btn-clear" class="btn-clear" type="button" style="display:none; margin-top:7px;">Limpiar selección</button>
+      </div>
+
+      <div class="video-box">
+        <div class="video-header">
+          <span class="video-label">Tradición: Pastores</span>
+          <button id="btn-toggle-video" class="btn-toggle-video" type="button">Ocultar</button>
+        </div>
+        <video id="tradicion-video" controls preload="metadata" src="./video/pastores.mp4"></video>
+      </div>
+      <div id="coords-v3" class="coords">Clic: lat, lon</div>
+    </div>
+    <div id="map3" style="width: 100%; height: 100%;"></div>
+  </section>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const mapboxToken = "pk.eyJ1IjoiY2VvbWFwIiwiYSI6ImNqbTlvODlmZjAwcWUzcG8zYXVjMHE5bXUifQ.tafjVSWO4QnXzUkCL2tBdQ";
+
+    function crearMapasBase() {
+      const dark = L.tileLayer(
+        `https://api.mapbox.com/styles/v1/mapbox/dark-v11/tiles/{z}/{x}/{y}?access_token=${mapboxToken}`,
+        { tileSize: 512, zoomOffset: -1, maxZoom: 19, attribution: "&copy; Mapbox &copy; OpenStreetMap" }
+      );
+      const streets = L.tileLayer(
+        `https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/{z}/{x}/{y}?access_token=${mapboxToken}`,
+        { tileSize: 512, zoomOffset: -1, maxZoom: 19, attribution: "&copy; Mapbox &copy; OpenStreetMap" }
+      );
+      const sat = L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        { maxZoom: 19, attribution: "&copy; Esri" }
+      );
+      return { dark, streets, sat };
+    }
+
+    function normalizarTexto(str) {
+      return (str || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim();
+    }
+
+    function candidatosRuta(ruta) {
+      if (!ruta) return [];
+      const base = ruta.replace(/\.(png|jpg|jpeg)$/i, "");
+      const lista = [ruta, `${base}.png`, `${base}.jpg`, `${base}.jpeg`, base];
+      return [...new Set(lista)].map((u) => encodeURI(u));
+    }
+
+    function aplicarImagen(imgEl, ruta) {
+      const lista = candidatosRuta(ruta);
+      if (!lista.length) {
+        imgEl.style.display = "none";
+        return;
+      }
+      let i = 0;
+      imgEl.style.display = "block";
+      imgEl.onerror = () => {
+        i += 1;
+        if (i < lista.length) {
+          imgEl.src = lista[i];
+        } else {
+          imgEl.style.display = "none";
+        }
+      };
+      imgEl.src = lista[0];
+    }
+
+    function htmlImagenSimple(ruta, altText, posicion = "center center") {
+      const lista = candidatosRuta(ruta);
+      if (!lista.length) return "";
+      const json = JSON.stringify(lista).replace(/"/g, "&quot;");
+      return `<img src="${lista[0]}" alt="${altText}" style="object-position:${posicion};" data-list="${json}" data-i="0" onerror="const l=JSON.parse(this.dataset.list); const n=Number(this.dataset.i)+1; if(n<l.length){this.dataset.i=n;this.src=l[n];}else{this.style.display='none';}" />`;
+    }
+
+    aplicarImagen(document.getElementById("img-glifo-tepoz"), "./img/img 2/tepoztlan.jpg");
+    document.querySelectorAll("#img-logo-miigaik, .js-logo-miigaik").forEach((el) => {
+      aplicarImagen(el, "./img/LogoMiigaik.png");
+    });
+    document.querySelectorAll("#img-logo-esia, .js-logo-esia").forEach((el) => {
+      aplicarImagen(el, "./img/LogoESIA.png");
+    });
+
+    // PESTAÑA 2 (img 2): templo + tona/animal o glifo
+    const catalogoBarrios = {
+      "san pedro": {
+        tona: "🦁 León (se dice que antes era un tlacuache)",
+        significado: "Asociado a la memoria oral y la identidad del barrio; según los mayores, antes se vinculaba con el tlacuache y hoy se identifica con el león (visible en la escultura en piedra al pie de la fachada).",
+        imgIglesia: "./img/img 2/Iglesia San Pedro.png",
+        labelIglesia: "Iglesia San Pedro (león en fachada)",
+        posIglesia: "center 72%",
+        imgAnimal: null,
+        labelAnimal: null,
+        posAnimal: "center center"
+      },
+      "los reyes": {
+        tona: "🐛 Gusanos de maguey",
+        significado: "Vinculado al entorno del maguey y a los recursos/fauna propios de la zona en la memoria tradicional de Tepoztlán.",
+        imgIglesia: "./img/img 2/iglesia Los Reyes.jpg",
+        labelIglesia: "Iglesia Los Reyes",
+        posIglesia: "center center",
+        imgAnimal: "./img/img 2/los reyes gusano de maguey.jpg",
+        labelAnimal: "Gusano de maguey",
+        posAnimal: "center center"
+      },
+      "san sebastian": {
+        tona: "🦂 Alacrán",
+        significado: "Refiere a la fauna presente en zonas pedregosas o cálidas del entorno y a la identidad distintiva del barrio.",
+        imgIglesia: "./img/img 2/Iglesia San Sebastian.jpg",
+        labelIglesia: "Iglesia San Sebastián",
+        posIglesia: "center center",
+        imgAnimal: "./img/img 2/San Sebastian Alacran.jpg",
+        labelAnimal: "Alacrán",
+        posAnimal: "center center"
+      },
+      "santa cruz": {
+        tona: "🦝 Cacomixtle",
+        significado: "Relacionado con este mamífero nocturno de hábitos trepadores y de monte, propio de la transición hacia las laderas y cerros.",
+        imgIglesia: "./img/img 2/Iglesia Santa Cruz.jpg",
+        labelIglesia: "Iglesia Santa Cruz",
+        posIglesia: "center top",
+        imgAnimal: "./img/img 2/Santa Cruz Cacomixtle.jpg",
+        labelAnimal: "Cacomixtle",
+        posAnimal: "58% center"
+      },
+      "santisima": {
+        tona: "🐜 Hormiga",
+        significado: "Simboliza el trabajo colectivo y la presencia de la hormiga en la memoria y el entorno del barrio de La Santísima.",
+        imgIglesia: "./img/img 2/iglesia Santisima.jpg",
+        labelIglesia: "Iglesia La Santísima",
+        posIglesia: "center center",
+        imgAnimal: "./img/img 2/Santisima Hormiga.jpg",
+        labelAnimal: "Hormiga",
+        posAnimal: "center center"
+      },
+      "san miguel": {
+        tona: "🦎 Lagartija",
+        significado: "Vinculado con la fauna común de solares, muros y laderas soleadas que los mayores recuerdan como rasgo del lugar.",
+        imgIglesia: "./img/img 2/Iglesia de San Miguel.jpg",
+        labelIglesia: "Iglesia de San Miguel",
+        posIglesia: "center center",
+        imgAnimal: "./img/img 2/San Miguel Lagartija.jpg",
+        labelAnimal: "Lagartija",
+        posAnimal: "center center"
+      },
+      "santo domingo": {
+        tona: "🐸 Sapo",
+        significado: "Asociado a la humedad, el agua y los anfibios que abundaban en los espacios y canales del entorno de Santo Domingo.",
+        imgIglesia: "./img/img 2/Iglesia Santo Domingo.jpg",
+        labelIglesia: "Iglesia Santo Domingo",
+        posIglesia: "center center",
+        imgAnimal: "./img/img 2/Santo Domingo Sapo.jpg",
+        labelAnimal: "Sapo",
+        posAnimal: "center center"
+      },
+      "san jose": {
+        tona: "🌽 Hoja de maíz o totomoxtle",
+        significado: "Ligado al cultivo tradicional del maíz y al aprovechamiento de la hoja o totomoxtle en la vida cotidiana y festiva.",
+        imgIglesia: "./img/img 2/Iglesia San Jose.png",
+        labelIglesia: "Iglesia San José",
+        posIglesia: "center center",
+        imgAnimal: "./img/img 2/San jose Maiz.jpg",
+        labelAnimal: "Hoja de maíz / Totomoxtle",
+        posAnimal: "center center"
+      },
+      "tierra blanca": {
+        tona: "🏘️ Sin animal totémico (colonia reciente)",
+        significado: "Cuenta con su iglesia, pero al tratarse de una colonia más reciente no tiene un animal totémico tradicional antiguo como los barrios históricos.",
+        imgIglesia: "./img/img 2/Iglesia Tierra Blanca.png",
+        labelIglesia: "Iglesia Tierra Blanca",
+        posIglesia: "center center",
+        imgAnimal: null,
+        labelAnimal: null,
+        posAnimal: "center center"
+      },
+      "centro": {
+        tona: "⛪ Centro Histórico · Ex Convento y Parroquia de la Natividad",
+        significado: "Núcleo histórico y ceremonial de Tepoztlán, punto de encuentro comunitario, posadas y celebraciones tradicionales.",
+        imgIglesia: "./img/img 2/ExConventoDominicodelaNatividadTepotzlan.jpg",
+        labelIglesia: "Ex Convento / Parroquia",
+        posIglesia: "center center",
+        imgAnimal: "./img/img 2/tepoztlan.jpg",
+        labelAnimal: "Glifo de Tepoztlán",
+        posAnimal: "center center"
+      }
+    };
+
+    // PESTAÑA 3 (./img/): fotos de capillas, templos y posadas
+    const imagenesPosadasCapillas = {
+      "san pedro": "./img/SAN PEDRO.png",
+      "santisima": "./img/LA SANTISIMA.png",
+      "los reyes": "./img/LOS REYES.png",
+      "santa cruz": "./img/SANTA CRUZ.png",
+      "natividad": "./img/PARROQUIA DE LA NATIVIDAD.png",
+      "san sebastian": "./img/SAN SEBASTIAN.png",
+      "santo domingo": "./img/SANTO DOMINGO.png",
+      "san miguel": "./img/SAN MIGUEL.png",
+      "tierra blanca": "./img/TIERRA BLANCA.png",
+      "san jose": "./img/SAN JOSE.png"
+    };
+
+    function obtenerDatosBarrio(nombre) {
+      const limpio = normalizarTexto(nombre);
+      for (const clave of Object.keys(catalogoBarrios)) {
+        if (limpio.includes(normalizarTexto(clave))) {
+          return catalogoBarrios[clave];
+        }
+      }
+      return {
+        tona: `🐾 Barrio ${nombre}`,
+        significado: "Barrio de Tepoztlán con su propia historia, templo y tradición comunitaria.",
+        imgIglesia: null,
+        labelIglesia: null,
+        posIglesia: "center center",
+        imgAnimal: null,
+        labelAnimal: null,
+        posAnimal: "center center"
+      };
+    }
+
+    function obtenerImagenPosadaCapilla(nombre) {
+      const limpio = normalizarTexto(nombre);
+      for (const clave of Object.keys(imagenesPosadasCapillas)) {
+        if (limpio.includes(normalizarTexto(clave))) {
+          return imagenesPosadasCapillas[clave];
+        }
+      }
+      return null;
+    }
+
+    function htmlGaleriaDual(info, esPopup = false) {
+      const items = [];
+      if (info.imgIglesia) {
+        items.push({ ruta: info.imgIglesia, etiqueta: info.labelIglesia || "Iglesia", pos: info.posIglesia || "center center" });
+      }
+      if (info.imgAnimal) {
+        items.push({ ruta: info.imgAnimal, etiqueta: info.labelAnimal || "Tona / Emblema", pos: info.posAnimal || "center center" });
+      }
+      if (!items.length) return "";
+
+      if (esPopup) {
+        const imgs = items.map((it) => htmlImagenSimple(it.ruta, it.etiqueta, it.pos)).join("");
+        return `<div class="popup-dual-grid">${imgs}</div>`;
+      }
+
+      const tiles = items.map((it) => `
+        <div class="media-tile">
+          ${htmlImagenSimple(it.ruta, it.etiqueta, it.pos)}
+          <span>${it.etiqueta}</span>
+        </div>
+      `).join("");
+      return `<div class="dual-media-grid">${tiles}</div>`;
+    }
+
+    // --- MAPA 1: PANORAMA GENERAL CON DELIMITACIÓN TERRITORIAL DE TEPOZTLÁN ---
+    const base1 = crearMapasBase();
+    const map1 = L.map("map1", { center: [18.9875, -99.101], zoom: 14, layers: [base1.sat] });
+    const capaTerritorio1 = L.layerGroup().addTo(map1);
+
+    // Polígono envolvente del territorio/valle de Tepoztlán (se refina si cargan barrios.geojson)
+    const contornoValleFallback = [
+      [19.018, -99.132],
+      [19.024, -99.092],
+      [19.005, -99.068],
+      [18.968, -99.076],
+      [18.962, -99.118],
+      [18.988, -99.138]
+    ];
+
+    let poligonoTerritorio1 = L.polygon(contornoValleFallback, {
+      color: "#fbbf24",
+      weight: 3,
+      dashArray: "8, 6",
+      fillColor: "#fbbf24",
+      fillOpacity: 0.08
+    }).bindTooltip("Territorio y valle de Tepoztlán, Morelos", { sticky: true }).addTo(capaTerritorio1);
+
+    let boundsTerritorio1 = poligonoTerritorio1.getBounds();
+
+    L.control.layers(
+      { "Satélite (Esri)": base1.sat, "Calles (Mapbox)": base1.streets, "Mapbox Dark": base1.dark },
+      { "Delimitación territorial de Tepoztlán": capaTerritorio1 }
+    ).addTo(map1);
+
+    const legend1 = L.control({ position: "bottomright" });
+    legend1.onAdd = () => {
+      const div = L.DomUtil.create("div", "legend");
+      div.innerHTML = `
+        <strong>Simbología · Panorama</strong>
+        <div class="legend-row"><span class="territory-sample"></span> Delimitación de Tepoztlán</div>
+      `;
+      return div;
+    };
+    legend1.addTo(map1);
+
+    document.getElementById("btn-reset-v1").addEventListener("click", () => {
+      if (boundsTerritorio1 && boundsTerritorio1.isValid()) {
+        map1.flyToBounds(boundsTerritorio1, { padding: [45, 45], duration: 0.5 });
+      } else {
+        map1.flyTo([18.9875, -99.101], 14, { duration: 0.5 });
+      }
+    });
+
+    map1.on("click", (e) => {
+      document.getElementById("coords-v1").textContent = `Lat: ${e.latlng.lat.toFixed(6)} | Lon: ${e.latlng.lng.toFixed(6)}`;
+    });
+
+    // --- MAPA 2: RELIEVE Y BARRIOS (USA EXCLUSIVAMENTE img 2) ---
+    const base2 = crearMapasBase();
+    const map2 = L.map("map2", { center: [18.9875, -99.101], zoom: 15, layers: [base2.dark] });
+    const capaCurvas = L.layerGroup().addTo(map2);
+    const capaBarrios2 = L.layerGroup().addTo(map2);
+
+    L.control.layers(
+      { "Mapbox Dark": base2.dark, "Calles (Mapbox)": base2.streets, "Satélite (Esri)": base2.sat },
+      { "Curvas de nivel (en barrios)": capaCurvas, "Barrios (INEGI)": capaBarrios2 }
+    ).addTo(map2);
+
+    const legend2 = L.control({ position: "bottomright" });
+    legend2.onAdd = () => {
+      const div = L.DomUtil.create("div", "legend");
+      div.innerHTML = `
+        <strong>Simbología · Relieve y Barrios</strong>
+        <div class="legend-row"><span class="contour-sample"></span> Curvas de nivel</div>
+        <div class="legend-row"><span class="poly-sample"></span> Barrios disueltos</div>
+        <div class="legend-row"><span class="active-line-sample"></span> Barrio seleccionado</div>
+      `;
+      return div;
+    };
+    legend2.addTo(map2);
+
+    const capasPorBarrio = {};
+    const todasLasCapasBarrio = [];
+    const selectorBarrio = document.getElementById("selector-barrio");
+    const resumenBarrioEl = document.getElementById("barrio-resumen");
+    const identidadBarrioEl = document.getElementById("barrio-identidad");
+    let boundsBarrios = null;
+    let rawCurvasData = null;
+    let poligonosMascaraBarrios = [];
+
+    function extraerAnillosPoligonos(geojsonBarrios) {
+      const anillos = [];
+      (geojsonBarrios.features || []).forEach((f) => {
+        const g = f.geometry;
+        if (!g) return;
+        if (g.type === "Polygon") {
+          g.coordinates.forEach((ring) => anillos.push(ring));
+        } else if (g.type === "MultiPolygon") {
+          g.coordinates.forEach((poly) => poly.forEach((ring) => anillos.push(ring)));
+        }
+      });
+      return anillos;
+    }
+
+    function puntoEnAnillo(lon, lat, ring) {
+      let inside = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const xi = ring[i][0], yi = ring[i][1];
+        const xj = ring[j][0], yj = ring[j][1];
+        const intersect = ((yi > lat) !== (yj > lat)) &&
+          (lon < ((xj - xi) * (lat - yi)) / ((yj - yi) || 1e-12) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function puntoDentroBarrios(lon, lat) {
+      if (!poligonosMascaraBarrios.length) return true;
+      return poligonosMascaraBarrios.some((ring) => puntoEnAnillo(lon, lat, ring));
+    }
+
+    function recortarLineaBarrios(coords) {
+      const segmentos = [];
+      let actual = [];
+      for (let i = 0; i < coords.length; i++) {
+        const [lon, lat] = coords[i];
+        if (puntoDentroBarrios(lon, lat)) {
+          actual.push([lon, lat]);
+        } else {
+          if (actual.length >= 2) segmentos.push(actual);
+          actual = [];
+        }
+      }
+      if (actual.length >= 2) segmentos.push(actual);
+      return segmentos;
+    }
+
+    function recortarCurvaFeature(feat) {
+      const geom = feat.geometry;
+      if (!geom) return [];
+      const out = [];
+      if (geom.type === "LineString") {
+        recortarLineaBarrios(geom.coordinates).forEach((seg) => {
+          out.push({ ...feat, geometry: { type: "LineString", coordinates: seg } });
+        });
+      } else if (geom.type === "MultiLineString") {
+        geom.coordinates.forEach((linea) => {
+          recortarLineaBarrios(linea).forEach((seg) => {
+            out.push({ ...feat, geometry: { type: "LineString", coordinates: seg } });
+          });
+        });
+      }
+      return out;
+    }
+
+    function dibujarCurvasRecortadas() {
+      capaCurvas.clearLayers();
+      if (!rawCurvasData || !poligonosMascaraBarrios.length) return;
+
+      const featuresRecortadas = [];
+      (rawCurvasData.features || []).forEach((f) => {
+        featuresRecortadas.push(...recortarCurvaFeature(f));
+      });
+
+      L.geoJSON({ type: "FeatureCollection", features: featuresRecortadas }, {
+        style: (f) => {
+          const elev = Number((f.properties && (f.properties.elevacion ?? f.properties.ELEV ?? f.properties.cota)) || 0);
+          const maestra = elev % 100 === 0;
+          return { color: maestra ? "#f59e0b" : "#d97706", weight: maestra ? 1.8 : 0.9, opacity: maestra ? 0.9 : 0.6 };
+        },
+        onEachFeature: (f, layer) => {
+          const elev = f.properties && (f.properties.elevacion ?? f.properties.ELEV ?? f.properties.cota);
+          if (elev !== undefined) layer.bindTooltip(`Elevación: ${elev} m s.n.m.`, { sticky: true });
+        }
+      }).addTo(capaCurvas);
+    }
+
+    const estiloNormalBarrio2 = {
+      color: "#ffea00",
+      fillColor: "#a855f7",
+      fillOpacity: 0.25,
+      weight: 2
+    };
+
+    const estiloResaltadoBarrio2 = {
+      color: "#38bdf8",
+      fillColor: "#ec4899",
+      fillOpacity: 0.65,
+      weight: 3.5
+    };
+
+    function renderFichaBarrio(nombre) {
+      const info = obtenerDatosBarrio(nombre);
+      return `<strong>${info.tona}</strong><br>${info.significado}${htmlGaleriaDual(info, false)}`;
+    }
+
+    function resaltarBarrio(nombreSeleccionado) {
+      todasLasCapasBarrio.forEach((l) => l.setStyle(estiloNormalBarrio2));
+
+      if (!nombreSeleccionado || !capasPorBarrio[nombreSeleccionado]) {
+        resumenBarrioEl.textContent = "Mostrando todos los barrios delimitados.";
+        identidadBarrioEl.innerHTML = "<strong>🐾 Tona / Emblema y significado:</strong> Selecciona un barrio en el menú para ver su templo, su animal o elemento totémico (<em>tona</em>) y su significado.";
+        return;
+      }
+
+      const lista = capasPorBarrio[nombreSeleccionado];
+      lista.forEach((l) => {
+        l.setStyle(estiloResaltadoBarrio2);
+        if (l.bringToFront) l.bringToFront();
+      });
+
+      resumenBarrioEl.textContent = `Barrio: ${nombreSeleccionado} (${lista.length} ${lista.length === 1 ? "polígono" : "polígonos"} iluminados).`;
+      identidadBarrioEl.innerHTML = renderFichaBarrio(nombreSeleccionado);
+
+      const grupo = L.featureGroup(lista);
+      if (grupo.getBounds().isValid()) {
+        map2.flyToBounds(grupo.getBounds(), { padding: [70, 70], maxZoom: 15.5, duration: 0.45 });
+      }
+      lista[0].openPopup();
+    }
+
+    fetch("./data/curvas_nivel.geojson")
+      .then((r) => r.ok ? r.json() : Promise.reject("No se cargó curvas_nivel.geojson"))
+      .then((data) => {
+        rawCurvasData = data;
+        dibujarCurvasRecortadas();
+      })
+      .catch((err) => console.warn(err));
+
+    fetch("./data/barrios.geojson")
+      .then((r) => r.ok ? r.json() : Promise.reject("No se cargó barrios.geojson"))
+      .then((data) => {
+        poligonosMascaraBarrios = extraerAnillosPoligonos(data);
+        dibujarCurvasRecortadas();
+
+        const gj = L.geoJSON(data, {
+          style: estiloNormalBarrio2,
+          onEachFeature: (f, layer) => {
+            const p = f.properties || {};
+            const nombre = (p.barrio || p.BARRIO || p.nombre || "Barrio").trim();
+            const info = obtenerDatosBarrio(nombre);
+            layer.bindPopup(`<strong>Barrio:</strong> ${nombre}<br><strong>${info.tona}</strong>${htmlGaleriaDual(info, true)}<div><small>${info.significado}</small></div>`);
+            todasLasCapasBarrio.push(layer);
+
+            if (!capasPorBarrio[nombre]) {
+              capasPorBarrio[nombre] = [];
+              const opt = document.createElement("option");
+              opt.value = nombre;
+              opt.textContent = nombre;
+              selectorBarrio.appendChild(opt);
+            }
+            capasPorBarrio[nombre].push(layer);
+
+            layer.on("click", () => {
+              selectorBarrio.value = nombre;
+              resaltarBarrio(nombre);
+            });
+          }
+        }).addTo(capaBarrios2);
+
+        if (gj.getBounds().isValid()) {
+          boundsBarrios = gj.getBounds();
+          map2.setView(boundsBarrios.getCenter(), 15);
+
+          // Delimitación territorial en Vista 1 envolviendo el conjunto urbano/barrios con holgura del valle
+          const bExpandido = boundsBarrios.pad(0.28);
+          capaTerritorio1.clearLayers();
+          poligonoTerritorio1 = L.rectangle(bExpandido, {
+            color: "#fbbf24",
+            weight: 3,
+            dashArray: "10, 7",
+            fillColor: "#fbbf24",
+            fillOpacity: 0.08
+          }).bindTooltip("Territorio y valle de Tepoztlán (delimitación general)", { sticky: true }).addTo(capaTerritorio1);
+          boundsTerritorio1 = bExpandido;
+        }
+      })
+      .catch((err) => console.warn(err));
+
+    selectorBarrio.addEventListener("change", (e) => resaltarBarrio(e.target.value));
+
+    document.getElementById("btn-reset-v2").addEventListener("click", () => {
+      selectorBarrio.value = "";
+      todasLasCapasBarrio.forEach((l) => l.setStyle(estiloNormalBarrio2));
+      resumenBarrioEl.textContent = "Mostrando todos los barrios delimitados.";
+      identidadBarrioEl.innerHTML = "<strong>🐾 Tona / Emblema y significado:</strong> Selecciona un barrio en el menú para ver su templo, su animal o elemento totémico (<em>tona</em>) y su significado.";
+      if (boundsBarrios && boundsBarrios.isValid()) {
+        map2.flyToBounds(boundsBarrios, { padding: [35, 35], maxZoom: 15, duration: 0.45 });
+      } else {
+        map2.flyTo([18.9875, -99.101], 15, { duration: 0.45 });
+      }
+    });
+
+    map2.on("click", (e) => {
+      document.getElementById("coords-v2").textContent = `Lat: ${e.latlng.lat.toFixed(6)} | Lon: ${e.latlng.lng.toFixed(6)}`;
+    });
+
+    // --- MAPA 3: CAPILLAS Y POSADAS (USA EXCLUSIVAMENTE ./img/ DE POSADAS Y CAPILLAS) ---
+    const base3 = crearMapasBase();
+    const map3 = L.map("map3", { center: [18.9875, -99.101], zoom: 15, layers: [base3.dark] });
+    const PARROQUIA_COORDS = L.latLng(18.985711, -99.099283);
+
+    function crearIconoIglesia(esParroquia) {
+      return L.divIcon({
+        className: "",
+        html: `<div class="church-marker ${esParroquia ? "parroquia" : ""}" title="${esParroquia ? "Parroquia" : "Iglesia / Capilla"}">✝</div>`,
+        iconSize: esParroquia ? [30, 30] : [26, 26],
+        iconAnchor: esParroquia ? [15, 15] : [13, 13]
+      });
+    }
+
+    const puntosLayer = L.layerGroup().addTo(map3);
+    const poligonosLayer = L.layerGroup().addTo(map3);
+    const rutasLayer = L.layerGroup().addTo(map3);
+    const rutaActivaLayer = L.layerGroup().addTo(map3);
+
+    L.control.layers(
+      { "Mapbox Dark": base3.dark, "Calles (Mapbox)": base3.streets, "Satélite (Esri)": base3.sat },
+      {
+        "Iglesias y capillas": puntosLayer,
+        "Límites de barrios": poligonosLayer,
+        "Rutas base": rutasLayer,
+        "Ruta activa a Parroquia": rutaActivaLayer
+      }
+    ).addTo(map3);
+
+    const legend3 = L.control({ position: "bottomright" });
+    legend3.onAdd = () => {
+      const div = L.DomUtil.create("div", "legend");
+      div.innerHTML = `
+        <strong>Simbología</strong>
+        <div class="legend-row"><span class="church-sample">✝</span> Iglesias / Capillas</div>
+        <div class="legend-row"><span class="poly-sample"></span> Límites / Polígono activo</div>
+        <div class="legend-row"><span class="line-sample"></span> Rutas base</div>
+        <div class="legend-row"><span class="active-line-sample"></span> Ruta a Parroquia</div>
+      `;
+      return div;
+    };
+    legend3.addTo(map3);
+
+    let lineasGeoJSON = [];
+    let destinoParroquia = PARROQUIA_COORDS;
+    const marcadoresCapillas = {};
+    const poligonosCapillas = [];
+    const selectorCapilla = document.getElementById("selector-capilla");
+    const routeInfoEl = document.getElementById("route-info");
+    const btnClearEl = document.getElementById("btn-clear");
+
+    const clavesBarrios = Object.keys(catalogoBarrios).map(normalizarTexto);
+
+    const estiloNormalPoligono3 = {
+      color: "#ffea00",
+      fillColor: "#a855f7",
+      fillOpacity: 0.14,
+      weight: 2,
+      interactive: false
+    };
+
+    const estiloResaltadoPoligono3 = {
+      color: "#38bdf8",
+      fillColor: "#ec4899",
+      fillOpacity: 0.42,
+      weight: 3.5,
+      interactive: false
+    };
+
+    function iluminarPoligonoDeCapilla(nombreCapilla) {
+      poligonosCapillas.forEach((item) => item.layer.setStyle(estiloNormalPoligono3));
+      const limpio = normalizarTexto(nombreCapilla);
+      const coincideClaves = clavesBarrios.filter((k) => limpio.includes(k));
+
+      poligonosCapillas.forEach((item) => {
+        const textoPoly = normalizarTexto(`${item.name} ${item.desc}`);
+        const coincide = coincideClaves.some((c) => textoPoly.includes(c)) || (limpio && textoPoly.includes(limpio));
+        if (coincide) {
+          item.layer.setStyle(estiloResaltadoPoligono3);
+          if (item.layer.bringToFront) item.layer.bringToFront();
+        }
+      });
+    }
+
+    function traerElementosAlFrente() {
+      rutaActivaLayer.eachLayer((l) => l.bringToFront && l.bringToFront());
+      puntosLayer.eachLayer((l) => {
+        const el = l.getElement && l.getElement();
+        if (el) el.style.zIndex = 650;
+      });
+    }
+
+    function limpiarRuta() {
+      rutaActivaLayer.clearLayers();
+      poligonosCapillas.forEach((item) => item.layer.setStyle(estiloNormalPoligono3));
+      map3.closePopup();
+      selectorCapilla.value = "";
+      routeInfoEl.textContent = "Elige una iglesia o capilla en el menú desplegable.";
+      btnClearEl.style.display = "none";
+      map3.flyTo([18.9875, -99.101], 15, { duration: 0.5 });
+    }
+    btnClearEl.addEventListener("click", limpiarRuta);
+
+    function seleccionarCapillaDesdeMenu(nombreCapilla, origenLatLng, layerMarker) {
+      rutaActivaLayer.clearLayers();
+      iluminarPoligonoDeCapilla(nombreCapilla);
+      const limpio = normalizarTexto(nombreCapilla);
+      const infoBarrio = obtenerDatosBarrio(nombreCapilla);
+
+      if (limpio.includes("natividad")) {
+        L.circleMarker(destinoParroquia, { radius: 16, color: "#38bdf8", weight: 3, fillOpacity: 0.25 }).addTo(rutaActivaLayer);
+        routeInfoEl.innerHTML = "<strong>Parroquia de la Natividad:</strong> Reunión general a las 12:00 de la madrugada e inicio de recorridos.";
+        btnClearEl.style.display = "inline-block";
+        map3.flyTo(destinoParroquia, 16, { duration: 0.5 });
+        if (layerMarker) layerMarker.openPopup();
+        traerElementosAlFrente();
+        return;
+      }
+
+      const tramos = lineasGeoJSON.filter((feat) => {
+        const txt = normalizarTexto(`${feat.properties.name || ""} ${feat.properties.description || ""}`);
+        return clavesBarrios.some((c) => limpio.includes(c) && txt.includes(c));
+      });
+
+      const coordsRuta = [];
+      tramos.forEach((feat) => {
+        const pts = feat.geometry.coordinates.map(([lon, lat]) => L.latLng(lat, lon));
+        L.polyline(pts, { color: "#38bdf8", weight: 6, opacity: 0.95, dashArray: "10, 8" }).addTo(rutaActivaLayer);
+        coordsRuta.push(...pts);
+      });
+
+      if (coordsRuta.length === 0) {
+        L.polyline([origenLatLng, destinoParroquia], { color: "#38bdf8", weight: 5.5, opacity: 0.95, dashArray: "10, 8" }).addTo(rutaActivaLayer);
+        coordsRuta.push(origenLatLng, destinoParroquia);
+      } else {
+        const ultimo = coordsRuta[coordsRuta.length - 1];
+        if (ultimo.distanceTo(destinoParroquia) > 45) {
+          L.polyline([ultimo, destinoParroquia], { color: "#38bdf8", weight: 5.5, opacity: 0.88, dashArray: "6, 8" }).addTo(rutaActivaLayer);
+          coordsRuta.push(destinoParroquia);
+        }
+      }
+
+      L.circleMarker(destinoParroquia, { radius: 14, color: "#38bdf8", fillColor: "#0ea5e9", weight: 3, fillOpacity: 0.4 }).addTo(rutaActivaLayer);
+
+      const metros = Math.round(origenLatLng.distanceTo(destinoParroquia));
+      const mins = Math.max(1, Math.round(metros / 75));
+      const notaSede = limpio.includes("reyes") ? "<br><em>Barrio de los Reyes: sede principal del trayecto.</em>" : "";
+
+      routeInfoEl.innerHTML = `<strong>${nombreCapilla}</strong> → Parroquia de la Natividad<br>Distancia aprox.: <strong>${metros} m</strong> (~${mins} min a pie)<br><em>${infoBarrio.tona}</em>${notaSede}`;
+      btnClearEl.style.display = "inline-block";
+
+      map3.flyToBounds(L.latLngBounds([origenLatLng, destinoParroquia, ...coordsRuta]), { padding: [80, 80], maxZoom: 16, duration: 0.5 });
+      if (layerMarker) layerMarker.openPopup();
+      traerElementosAlFrente();
+    }
+
+    fetch("./data/tepoztlan_proyecto.geojson")
+      .then((r) => r.ok ? r.json() : Promise.reject("No se encontró ./data/tepoztlan_proyecto.geojson"))
+      .then((data) => {
+        lineasGeoJSON = (data.features || []).filter((f) => f.geometry && f.geometry.type === "LineString");
+        const featP = (data.features || []).find(
+          (f) => f.geometry && f.geometry.type === "Point" && normalizarTexto(f.properties.name).includes("natividad")
+        );
+        if (featP) {
+          const [lon, lat] = featP.geometry.coordinates;
+          destinoParroquia = L.latLng(lat, lon);
+        }
+
+        L.geoJSON(data, {
+          filter: (f) => f.geometry.type === "Polygon",
+          style: estiloNormalPoligono3,
+          onEachFeature: (f, layer) => {
+            const p = f.properties || {};
+            const desc = typeof p.description === "object" ? p.description.value : (p.description || "");
+            poligonosCapillas.push({ name: p.name || "", desc, layer });
+          }
+        }).addTo(poligonosLayer);
+
+        L.geoJSON(data, {
+          filter: (f) => f.geometry.type === "LineString",
+          style: (f) => {
+            const c = (f.properties.stroke || "#c084fc").toLowerCase();
+            return { color: c === "#000000" ? "#c084fc" : c, weight: 4.5, opacity: 0.75 };
+          },
+          onEachFeature: (f, layer) => {
+            const p = f.properties || {};
+            const desc = typeof p.description === "object" ? p.description.value : (p.description || "");
+            layer.bindPopup(`<strong>${p.name || "Tramo de recorrido"}</strong>` + (desc ? `<br><br><div>${desc}</div>` : ""));
+          }
+        }).addTo(rutasLayer);
+
+        L.geoJSON(data, {
+          filter: (f) => f.geometry.type === "Point",
+          pointToLayer: (f, latlng) => {
+            const esParroquia = normalizarTexto(f.properties.name).includes("natividad");
+            return L.marker(latlng, { icon: crearIconoIglesia(esParroquia) });
+          },
+          onEachFeature: (f, layer) => {
+            const p = f.properties || {};
+            const nombre = p.name || "Capilla";
+            const descRaw = typeof p.description === "object" ? p.description.value : (p.description || "");
+            const descLimpia = descRaw.replace(/<img\b[^>]*>/gi, "").trim();
+            const imgPosada = obtenerImagenPosadaCapilla(nombre);
+            const imgHtml = imgPosada ? htmlImagenSimple(imgPosada, nombre, "center center") : "";
+            layer.bindPopup(`<strong>${nombre}</strong>${imgHtml}<div>${descLimpia}</div>`);
+
+            marcadoresCapillas[nombre] = layer;
+            const opt = document.createElement("option");
+            opt.value = nombre;
+            opt.textContent = nombre;
+            selectorCapilla.appendChild(opt);
+
+            layer.on("click", () => {
+              selectorCapilla.value = nombre;
+              seleccionarCapillaDesdeMenu(nombre, layer.getLatLng(), layer);
+            });
+          }
+        }).addTo(puntosLayer);
+
+        traerElementosAlFrente();
+      })
+      .catch((err) => console.warn(err));
+
+    selectorCapilla.addEventListener("change", (e) => {
+      const nombre = e.target.value;
+      if (!nombre) {
+        limpiarRuta();
+        return;
+      }
+      const cap = marcadoresCapillas[nombre];
+      if (cap) {
+        seleccionarCapillaDesdeMenu(nombre, cap.getLatLng(), cap);
+      }
+    });
+
+    map3.on("overlayadd", traerElementosAlFrente);
+    map3.on("click", (e) => {
+      document.getElementById("coords-v3").textContent = `Lat: ${e.latlng.lat.toFixed(6)} | Lon: ${e.latlng.lng.toFixed(6)}`;
+    });
+
+    const btnToggleVideo = document.getElementById("btn-toggle-video");
+    const videoEl = document.getElementById("tradicion-video");
+    btnToggleVideo.addEventListener("click", () => {
+      const oculto = videoEl.style.display === "none";
+      videoEl.style.display = oculto ? "block" : "none";
+      btnToggleVideo.textContent = oculto ? "Ocultar" : "Mostrar";
+    });
+
+    // --- NAVEGACIÓN ENTRE LOS 3 MAPAS ---
+    const mapasInstancias = { vista1: map1, vista2: map2, vista3: map3 };
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".map-view").forEach((v) => v.classList.remove("active"));
+        btn.classList.add("active");
+        const targetId = btn.getAttribute("data-view");
+        document.getElementById(targetId).classList.add("active");
+        const inst = mapasInstancias[targetId];
+        inst.invalidateSize();
+        if (targetId === "vista1" && boundsTerritorio1 && boundsTerritorio1.isValid()) {
+          inst.fitBounds(boundsTerritorio1, { padding: [45, 45] });
+        }
+        if (targetId === "vista2" && boundsBarrios && boundsBarrios.isValid() && !selectorBarrio.value) {
+          inst.fitBounds(boundsBarrios, { padding: [35, 35], maxZoom: 15 });
+        }
+        if (targetId === "vista3") {
+          traerElementosAlFrente();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
